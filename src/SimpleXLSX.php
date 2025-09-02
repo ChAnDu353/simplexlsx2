@@ -76,6 +76,13 @@ use SimpleXMLElement;
  * } else {
  *   echo 'xlsx error: '.$xlsx->error();
  * }
+ *
+ * New function
+ * $xlsx = new SimpleXLSX('book.xlsx');
+ * if ( $xlsx->success() ) {
+ *   $cols = iterator_to_array($xlsx->readColumn( $sheetindex, $colNumber, $limit));
+ *   print_r( $cols );
+ * } 
  */
 class SimpleXLSX
 {
@@ -1068,6 +1075,54 @@ class SimpleXLSX
         return $this->rowsExReader->readRowsEx($worksheetIndex, $limit);
     }
 
+     /**
+     * Returns an entire column
+     * $cols = iterator_to_array($xlsx->readColumn(0, 1, 55));
+     *
+     * @param int $worksheetIndex
+     * @param int $col column index A=0 B=1 C=3
+     * @param int $limit  number of columns to return
+     * @return mixed Returns NULL if not found
+     */
+    public function readColumn($worksheetIndex = 0, $col = 0, $limit = 0)
+    {
+        if (($ws = $this->worksheet($worksheetIndex)) === false) {
+            return;
+        }
+        $colS =  self::num2name($col + 1);  // 0 based.
+        $curR = 1;
+
+        $dim = $this->dimension($worksheetIndex);
+        $numCols = $dim[0];
+        $numRows = $dim[1];
+        if ($numRows < $limit)
+            $limit = $numRows;
+
+
+        $rws = $limit;
+        $colvalues = [];
+        while ($rws  > 0) {
+            $colvalues[$rws] = '';
+            $rws--;
+        }
+
+        foreach ($ws->sheetData->row as $row) {
+
+            foreach ($row->c as $c) {
+
+                if ((string)$c['r'] === (string)($colS . $curR)) {
+                    $colvalues[$curR] = $this->value($c);
+                }
+            }
+            yield  $colvalues[$curR];
+            $curR++;
+            $limit--;
+            if ($limit === 0) {
+                return;
+            }
+        }
+    }
+    
     /**
      * Returns cell value
      * VERY SLOW! Use ->rows() or ->rowsEx()
